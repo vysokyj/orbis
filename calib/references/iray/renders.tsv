@@ -115,6 +115,12 @@ Calib-Hair	5000	0	Iray Server (Boost for Daz)	2026-10-30 16:39	185	on@8
 Calib-Hair-Athena	2000	0	Iray Server (headless submit)	2026-11-24 00:06	1406	on@8
 Calib-Hair-Athena-nogloss	2000	0	Iray Server (headless submit)	2026-11-24 00:27	1210	on@8
 Calib-Hair-Athena-op1	2000	0	Iray Server (headless submit)	2026-11-22 18:57	1164	on@8
+Calib-Hair-Corporate	2000	0	Iray Server (headless submit)	2026-12-03 16:13	5	on@8
+Calib-Hair-Corporate-noclump	2000	0	Iray Server (headless submit)	2026-12-03 16:57	25	on@8
+Calib-Hair-Corporate-noscrag	2000	0	Iray Server (headless submit)	2026-12-03 17:01	206	on@8
+Calib-Hair-Corporate-part180	2000	0	Iray Server (headless submit)	2026-12-03 16:23	203	on@8
+Calib-Hair-Corporate-pure	2000	0	Iray Server (headless submit)	2026-12-03 17:03	154	on@8
+Calib-Hair-Corporate-sparse	2000	0	Iray Server (headless submit)	2026-12-03 16:57	5	on@8
 Calib-Hair-Hudson	2000	0	Iray Server (headless submit)	2026-11-18 02:21	2972	off
 Calib-Hair-Hudson-nogloss	2000	0	Iray Server (headless submit)	2026-11-18 03:11	2940	off
 Calib-Hair-Hudson-op1	2000	0	Iray Server (headless submit)	2026-11-22 14:22	2856	on@8
@@ -134,6 +140,12 @@ Calib-Hair-Pixie-T2	2000	0	Iray Server (headless submit)	2026-11-21 22:02	2365	o
 Calib-Hair-Pixie-T2-coat	2000	0	Iray Server (headless submit)	2026-11-21 23:18	2315	off
 Calib-Hair-Pixie-T2-nogloss	2000	0	Iray Server (headless submit)	2026-11-21 22:39	2234	off
 Calib-Hair-Pixie-nogloss	2000	0	Iray Server (headless submit)	2026-11-17 23:52	3314	off
+Calib-Hair-Wayward	2000	0	Iray Server (headless submit)	2026-12-03 16:30	219	on@8
+Calib-Hair-Wayward-noclump	2000	0	Iray Server (headless submit)	2026-12-03 17:10	232	on@8
+Calib-Hair-Wayward-noscrag	2000	0	Iray Server (headless submit)	2026-12-03 17:13	230	on@8
+Calib-Hair-Wayward-part180	2000	0	Iray Server (headless submit)	2026-12-03 16:44	212	on@8
+Calib-Hair-Wayward-pure	2000	0	Iray Server (headless submit)	2026-12-03 17:16	161	on@8
+Calib-Hair-Wayward-sparse	2000	0	Iray Server (headless submit)	2026-12-03 17:06	154	on@8
 Calib-Hair-dark	5000	0	Iray Server (Boost for Daz)	2026-10-30 02:57	212	on@8
 Calib-Hair-darktr	5000	0	Iray Server (Boost for Daz)	2026-10-30 03:01	196	on@8
 Calib-Hair-hl	5000	0	Iray Server (Boost for Daz)	2026-11-05 00:58		on@8
@@ -298,6 +310,8 @@ Calib-PBRSkin-Colour8	5000	0	Iray Server (headless submit)	2026-11-17 02:52	431	
 Calib-PBRSkin-Detail	5000	0	Iray Server (Boost for Daz)	2026-11-15 18:06	110	on@8
 Calib-PBRSkin-Detail-NoDN	5000	0	Iray Server (Boost for Daz)	2026-11-15 18:40	109	off
 Calib-PBRSkin-DetailLayers	5000	0	Iray Server (Boost for Daz)	2026-11-16 13:09	111	on@8
+Calib-PBRSkin-Lobe	5000	0	Iray Server (headless submit)	2026-12-03 16:02	181	on@8
+Calib-PBRSkin-Lobe-Furnace	5000	0	Iray Server (headless submit)	2026-12-03 16:49	84	on@8
 Calib-PBRSkin-Makeup	5000	0	Iray Server (Boost for Daz)	2026-11-14 00:00		on@8
 Calib-PBRSkin-Makeup-TL	5000	0	Iray Server (Boost for Daz)	2026-11-14 01:01		on@8
 Calib-PBRSkin-Metal	5000	0	Iray Server (Boost for Daz)	2026-11-16 14:38	118	on@8

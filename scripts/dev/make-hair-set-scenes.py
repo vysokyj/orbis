@@ -67,6 +67,8 @@ HAIRS = {
     'Kevin': (G8M, 'People/Genesis 8 Male/Hair/Kevin Hair/Kevin Hair.duf', False),
     'Hudson': (G8M, 'People/Genesis 8 Male/Hair/Hudson Hair/Hudson Hair Wearable.duf', False),
     'Athena': (G8F, 'People/Genesis 8 Female/Hair/HM/Athena Hair/Athena Hair.duf', False),
+    'Corporate': (G8F, 'People/Genesis 8 Female/Hair/dForce Corporate Hair/dForce Corporate Hair G8F.duf', False),
+    'Wayward': (G8F, 'People/Genesis 8 Female/Hair/dForce Wayward Curls Hair/dForce Wayward Curls Hair Genesis 8 Female.duf', False),
 }
 FOCAL = 65.0
 SIZE = (1280, 720)
@@ -78,6 +80,9 @@ EV = 15.7
 # takes about 0.6 x FILL (the box's depth, the head's own shape): 0.9 puts
 # it at about half the frame, Morgan's share in Calib-Hair-Teens.
 YAW, PITCH, FILL = 25.0, 15.0, 0.9
+# Closer for the strand-shape scenes (Janua #77: how DAZ's pre-render
+# generator lays its hairs between the guides): the hair fills the frame.
+FILL_OF = {'Corporate': 1.6, 'Wayward': 1.6}
 
 
 def load(p):
@@ -146,7 +151,7 @@ def hair_nodes(d):
     return out
 
 
-def aim(d):
+def aim(d, fill=FILL):
     pts = [p for _, _, geo in hair_nodes(d) for p in geo['vertices']['values']]
     lo = [min(p[i] for p in pts) for i in range(3)]
     hi = [max(p[i] for p in pts) for i in range(3)]
@@ -155,7 +160,7 @@ def aim(d):
     cam = lib_node(d, kind='camera')
     film = next(c['channel'] for e in cam.get('extra', []) for c in e.get('channels', []) if c['channel']['id'] == 'Frame Width')
     vfov = 2 * math.atan(film.get('current_value', film.get('value')) / 2 / FOCAL)
-    dist = height / FILL / (2 * math.tan(vfov / 2)) + (hi[2] - lo[2]) / 2
+    dist = height / fill / (2 * math.tan(vfov / 2)) + (hi[2] - lo[2]) / 2
     y, p = math.radians(YAW), math.radians(PITCH)
     pos = (c[0] + dist * math.cos(p) * math.sin(y), c[1] + dist * math.sin(p), c[2] + dist * math.cos(p) * math.cos(y))
     transform(cam, pos, (-PITCH, YAW, 0))
@@ -300,22 +305,50 @@ def nocap(d):
 # piles' random arcs never come within 2. -noclump: clumpiness 0;
 # -pr0: no generated hairs per guide. Set on each hair surface's
 # simulation modifier (DZ__SPS_<surface>), by label.
+def sps_set(d, change):
+    """Set channels on every hair surface's simulation settings, by label:
+    `change` maps a label to a function of the old value. Both places DAZ
+    keeps them: the definition in `modifier_library` and the scene's
+    instance of it (`scene.modifiers`, url #<id>), whose channels override
+    the definition's - the product's own values (Corporate's density and
+    clumping) sit there, and an edit to the definition alone does not
+    reach the render (Janua #77: -sparse / -noclump rendered pixel for
+    pixel as the base)."""
+    hits = 0
+    insts = {}
+    for m in d['scene'].get('modifiers', []):
+        insts.setdefault(urllib.parse.unquote(m.get('url', '')).lstrip('#'), []).append(m)
+    for m in d.get('modifier_library', []):
+        if not m.get('id', '').startswith('DZ__SPS_'):
+            continue
+        for e in m.get('extra', []):
+            for c in e.get('channels', []) or []:
+                ch = c.get('channel', {})
+                if ch.get('label') not in change:
+                    continue
+                old = ch.get('current_value', ch.get('value', 0))
+                for inst in insts.get(m['id'], []):
+                    ext = next((x for x in inst.setdefault('extra', []) if x.get('type') == 'studio_modifier_channels'), None)
+                    if ext is None:
+                        ext = {'type': 'studio_modifier_channels', 'channels': []}
+                        inst['extra'].append(ext)
+                    ic = next((x['channel'] for x in ext.setdefault('channels', []) if x['channel']['id'] == ch['id']), None)
+                    if ic is None:
+                        ic = {'id': ch['id'], 'type': ch.get('type', 'float')}
+                        ext['channels'].append({'channel': ic})
+                    else:
+                        old = ic.get('current_value', old)
+                    ic['current_value'] = change[ch['label']](old)
+                ch['current_value'] = change[ch['label']](old)
+                hits += 1
+    assert hits, f'no {list(change)} channel'
+    return hits
+
+
 def pr(values):
     def run(d):
-        hits = 0
-        for m in d.get('modifier_library', []):
-            if not m.get('id', '').startswith('DZ__SPS_'):
-                continue
-            for e in m.get('extra', []):
-                for c in e.get('channels', []) or []:
-                    ch = c.get('channel', {})
-                    if ch.get('label') in values:
-                        ch['current_value'] = values[ch['label']]
-                        hits += 1
-        assert hits, f'no {list(values)} channel'
-        return hits
+        return sps_set(d, {k: (lambda old, v=v: v) for k, v in values.items()})
     return run
-
 
 def chain(*fs):
     def run(d):
@@ -388,6 +421,30 @@ PIXIE_VARIANTS += [('-T1-nofig-nogloss-pr0-sunk', chain(lambda d: sides(d, 1), n
 # as far apart as the roots, the same strands.
 
 
+# Janua #77: Corporate Hair (sides 3, Auto Parting Angle 82.7 in the issue)
+# and Wayward Curls (Scraggliness 1 = 2, depth 4, parting 1) render messier
+# in Janua than in their product pictures. Their pre-render generator one
+# setting at a time, by the channel labels the built scenes carry
+# (their DZ__SPS_<surface> channels' labels): -sparse a tenth of the
+# hairs (each hair's path between its guides readable), -noclump both
+# clumpings 0, -noscrag both scraggles 0, -part180 the Auto Parting Angle
+# at 180 (no parting), -pure sparse with neither clumping nor scraggle (the
+# interpolation alone).
+def sps_scale(key, k):
+    """Multiply every hair surface's channel labelled `key` by k."""
+    def run(d):
+        return sps_set(d, {key: lambda old: old * k})
+    return run
+
+NOCLUMP = {'PR Clumpiness 1': 0.0, 'PR Clumpiness 2': 0.0}
+NOSCRAG = {'PR Scraggliness 1': 0.0, 'PR Scraggliness 2': 0.0}
+SPARSE = sps_scale('Additional PR Hairs Density (cm^2)', 0.1)
+STRAND_SET = [('-sparse', SPARSE), ('-noclump', pr(NOCLUMP)), ('-noscrag', pr(NOSCRAG)),
+              ('-part180', pr({'PR Auto Parting Angle': 180.0})),
+              ('-pure', chain(SPARSE, pr(NOCLUMP), pr(NOSCRAG)))]
+STRAND_VARIANTS = {'Corporate': STRAND_SET, 'Wayward': STRAND_SET}
+
+
 def main():
     force, rebuild = '--force' in sys.argv, '--rebuild' in sys.argv
     names = [a for a in sys.argv[1:] if not a.startswith('--')] or list(HAIRS)
@@ -397,12 +454,14 @@ def main():
         if rebuild or not os.path.exists(base):
             base = build(name)
         d0 = load(base)
-        lo, hi, pos = aim(d0)
+        lo, hi, pos = aim(d0, FILL_OF.get(name, FILL))
         render_setup(d0)
         print(f'{name}: hair {[round(v) for v in lo]} - {[round(v) for v in hi]} cm, camera {[round(v) for v in pos]}')
         variants = [('', None), ('-nogloss', nogloss)]
         if name == 'Pixie':
             variants += PIXIE_VARIANTS
+        if name in STRAND_VARIANTS:
+            variants = [('', None)] + STRAND_VARIANTS[name]
         for suffix, change in variants:
             scene = f'Calib-Hair-{name}{suffix}'
             d = copy.deepcopy(d0)
