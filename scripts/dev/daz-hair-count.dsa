@@ -1,0 +1,64 @@
+// Strand hair counts as DAZ makes them: for each node with polylines, the
+// strands per material group (surface) with the hair generator's "Preview
+// Pre Render Hairs" off (what the viewport shows: the guides, or the
+// pre-sim hairs) and on (the render hairs Iray gets, as the ORBIS dump
+// reads them). Headless:
+//   DONE_FILE=<out.txt> scripts/dev/daz-script.sh $PWD/scripts/dev/daz-hair-count.dsa <out.txt> <scene.duf> --
+// ECMAScript 3, ASCII only.
+(function () {
+    var a = App.scriptArgs, sOut = a[0], s = "";
+    var oContent = App.getContentMgr();
+    for (var i = 3; i < a.length; i++) oContent.addContentDirectory(a[i], false);
+    s += "open " + oContent.openFile(a[1], false) + "\n";
+    function hairNodes() {
+        var aOut = [];
+        for (var n = 0; n < Scene.getNumNodes(); n++) {
+            var oNode = Scene.getNode(n);
+            if (oNode.inherits("DzBone")) continue;
+            var oObject = oNode.getObject();
+            if (!oObject) continue;
+            var aProps = [];
+            for (var m = 0; m < oObject.getNumModifiers(); m++) {
+                var oMod = oObject.getModifier(m);
+                var oProp = oMod.findProperty ? oMod.findProperty("Preview Pre Render Hairs") : null;
+                if (oProp) aProps.push(oProp);
+            }
+            var oGeom = oObject.getCachedGeom();
+            if (aProps.length || (oGeom && oGeom.getNumFacets() == 0 && oGeom.getNumPolylines && oGeom.getNumPolylines() > 0)) {
+                aOut.push({ node: oNode, props: aProps });
+            }
+        }
+        return aOut;
+    }
+    function count(oNode, sWhat) {
+        var oObj = oNode.getObject();
+        if (oObj.forceCacheUpdate) oObj.forceCacheUpdate(oNode, false);
+        var oGeom = oNode.getObject().getCachedGeom();
+        if (!oGeom || !oGeom.getNumPolylines) return oNode.getLabel() + " " + sWhat + ": no polylines\n";
+        var nLines = oGeom.getNumPolylines();
+        var aPer = [];
+        for (var g = 0; g < oGeom.getNumMaterialGroups(); g++) aPer.push(0);
+        var nVerts = 0;
+        for (var l = 0; l < nLines; l++) {
+            aPer[oGeom.getPolylineMaterialGroupIndex(l)]++;
+            nVerts += oGeom.getPolylineVertexIndices(l).length;
+        }
+        var r = oNode.getLabel() + " " + sWhat + ": " + nLines + " strands, " + nVerts + " vertices\n";
+        for (var k = 0; k < aPer.length; k++) r += "  " + oGeom.getMaterialGroup(k).name + " " + aPer[k] + "\n";
+        return r;
+    }
+    var aHair = hairNodes();
+    for (var h = 0; h < aHair.length; h++) {
+        var o = aHair[h];
+        s += o.node.getLabel() + ": " + o.props.length + " Preview Pre Render Hairs properties\n";
+        for (var p = 0; p < o.props.length; p++) o.props[p].setValue(false);
+        s += count(o.node, "preview off");
+        for (var q = 0; q < o.props.length; q++) o.props[q].setValue(true);
+        s += count(o.node, "pre-render on");
+    }
+    var f = new DzFile(sOut);
+    f.open(DzFile.WriteOnly | DzFile.Truncate);
+    f.write(s);
+    f.close();
+    App.delayedExit();
+})();

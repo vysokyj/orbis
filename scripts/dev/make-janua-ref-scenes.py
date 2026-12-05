@@ -19,9 +19,13 @@ Cameras and light mirror Janua's scripts/hair_reference.py (and api.frame):
   light along the same direction (DAZ = Blender x, z, -y), non-photometric
   at Janua's SUN_WATTS (1 / 10070 W/m2 per lumen; 1000 pi lm per Intensity):
   Intensity 9.616, white;
-- Janua's world (uniform 0.35 / 0.38 / 0.42, strength 1) as a mapless dome
-  (Dome and Scene), Environment Intensity 1 x map value 1, tinted (linear
-  -> DAZ colour, gamma 2.2), drawn, no ground;
+- Janua's world (uniform 0.35 / 0.38 / 0.42, strength 1) as a dome (Dome
+  and Scene) mapped with our own constant HDR of that colour (WORLD_HDR,
+  written into My Library's Runtime/Textures/ORBIS), Environment Intensity
+  1 x map value 1, tint white, drawn, no ground. The scene's Environment
+  Options instance carries DAZ's default map (DTHDR-RuinsB at map value 2)
+  and overrides the node library: the first 13 references (2026-12-05) were
+  lit by it (janua#258). chan() sets a channel in both places;
 - tone mapper at EV 13.43 (Janua's EXPOSURE_AT_EV0: Blender Standard view
   at exposure 0 = Iray at this EV; f/8, ISO 100, Shutter 172.45), Burn
   Highlights 1, Crush Blacks 0 (as the base).
@@ -40,7 +44,7 @@ import sys as _sys
 if any(a in ('-h', '--help') for a in _sys.argv[1:]):
     print(__doc__)
     _sys.exit(0)
-import copy, importlib.util, math, os, subprocess, sys
+import copy, importlib.util, json, math, os, subprocess, sys, urllib.parse
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import duf_camera, duf_io
@@ -117,8 +121,41 @@ def report(path):
     return out
 
 
-def chan(n, cid, value):
+LIBRARY = os.environ.get('ORBIS_LIBRARY', '/Volumes/Data/DAZ 3D/Studio/My Library')
+WORLD_HDR = '/Runtime/Textures/ORBIS/janua-world.hdr'
+
+
+def world_hdr():
+    """A 64 x 32 Radiance RGBE of the constant WORLD colour (exponent -1:
+    each channel = (m + 0.5) / 512, within 0.001 of WORLD)."""
+    p = os.path.join(LIBRARY, WORLD_HDR.lstrip('/'))
+    texel = bytes([round(c * 512 - 0.5) for c in WORLD] + [127])
+    data = b'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n' + texel * (64 * 32)
+    if not os.path.exists(p) or open(p, 'rb').read() != data:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'wb').write(data)
+    return p
+
+
+def chan(n, cid, value, d=None, extra=None):
+    """Set a node-library channel and, with the scene `d`, the same channel
+    where a scene instance of that node overrides it (`extra`: more keys)."""
     hairset.node_channel(n, cid, value)
+    if d is None:
+        return
+    for inst in d['scene']['nodes']:
+        if inst.get('url', '').split('#')[-1] not in (n['id'], urllib.parse.quote(n['id'])):
+            continue
+        for e in inst.get('extra', []):
+            for c in e.get('channels') or []:
+                if c['channel']['id'] == cid:
+                    c['channel']['current_value'] = value
+                    c['channel'].update(extra or {})
+    if extra:
+        for e in n.get('extra', []):
+            for c in e.get('channels') or []:
+                if c['channel']['id'] == cid:
+                    c['channel'].update(extra)
 
 
 def setup(d, rep):
@@ -126,21 +163,23 @@ def setup(d, rep):
     got = rep['light_dir']
     assert sum(a * b for a, b in zip(got, SUN_DIR)) > 0.999, f'light direction {got}, wanted {SUN_DIR}'
     light = hairset.lib_node(d, kind='light')
-    chan(light, 'Photometric Mode', False)
-    chan(light, 'Intensity', SUN_INTENSITY)
-    chan(light, 'Color', [1.0, 1.0, 1.0])
+    chan(light, 'Photometric Mode', False, d)
+    chan(light, 'Intensity', SUN_INTENSITY, d)
+    chan(light, 'Color', [1.0, 1.0, 1.0], d)
     tm = hairset.lib_node(d, label='Tonemapper Options')
-    chan(tm, 'Exposure Value', EV)
-    chan(tm, 'Aperture', 8.0)
-    chan(tm, 'Film ISO', 100.0)
-    chan(tm, 'Shutter Speed', 2 ** EV / 64)
+    chan(tm, 'Exposure Value', EV, d)
+    chan(tm, 'Aperture', 8.0, d)
+    chan(tm, 'Film ISO', 100.0, d)
+    chan(tm, 'Shutter Speed', 2 ** EV / 64, d)
     env = hairset.lib_node(d, label='Environment Options')
-    chan(env, 'Environment Mode', 0)
-    chan(env, 'Environment Intensity', 1.0)
-    chan(env, 'Environment Map', 1.0)
-    chan(env, 'Environment Tint', [c ** (1 / 2.2) for c in WORLD])
-    chan(env, 'Draw Dome', True)
-    chan(env, 'Draw Ground', False)
+    chan(env, 'Environment Mode', 0, d)
+    chan(env, 'Environment Intensity', 1.0, d)
+    chan(env, 'Environment Map', 1.0, d, {'image_file': WORLD_HDR})
+    chan(env, 'Environment Tint', [1.0, 1.0, 1.0], d)
+    d['image_library'] = [i for i in d.get('image_library', []) if 'RuinsB' not in i['map'][0]['url'] and i['id'] != 'janua-world.hdr'] + [
+        {'id': 'janua-world.hdr', 'name': 'janua-world.hdr', 'map_gamma': 1, 'map_type': 'LatLong', 'map': [{'url': WORLD_HDR, 'label': 'janua-world.hdr'}]}]
+    chan(env, 'Draw Dome', True, d)
+    chan(env, 'Draw Ground', False, d)
     ro = next(x for x in d['scene']['extra'] if x.get('type') == 'studio_render_settings')['render_options']
     ro['imageSize'] = list(SIZE)
     ro['aspect_ratio'] = [4, 5]
@@ -149,12 +188,12 @@ def setup(d, rep):
 def camera(d, pos, yaw):
     cam = hairset.lib_node(d, kind='camera')
     hairset.transform(cam, pos, (0.0, yaw, 0.0))
-    chan(cam, 'Focal Length', FOCAL)
-    chan(cam, 'Frame Width', FRAME_WIDTH)
-    chan(cam, 'DOF', False)
-    chan(cam, 'Pixel Size', list(SIZE))
-    chan(cam, 'Aspect Ratio', [4, 5])
-    chan(cam, 'Dimension Preset', 'Custom')
+    chan(cam, 'Focal Length', FOCAL, d)
+    chan(cam, 'Frame Width', FRAME_WIDTH, d)
+    chan(cam, 'DOF', False, d)
+    chan(cam, 'Pixel Size', list(SIZE), d)
+    chan(cam, 'Aspect Ratio', [4, 5], d)
+    chan(cam, 'Dimension Preset', 'Custom', d)
 
 
 def view(rep, v, body):
@@ -182,9 +221,10 @@ def main():
     force, rebuild = '--force' in sys.argv, '--rebuild' in sys.argv
     picked = [a for a in sys.argv[1:] if not a.startswith('--')]
     os.makedirs(SCENES, exist_ok=True)
+    world_hdr()
     bases = {}
     for scene, (b, settings, views) in SCENE_LIST.items():
-        if picked and b not in picked:
+        if picked and b not in picked and scene not in picked:
             continue
         if b not in bases:
             path = os.path.join(BUILD, f'{b}.duf')
