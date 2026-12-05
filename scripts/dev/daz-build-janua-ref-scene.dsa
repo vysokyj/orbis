@@ -1,0 +1,91 @@
+// Janua reference scenes (Janua's needs-daz issues; make-janua-ref-scenes.py):
+// a figure, optionally posed, optionally wearing one item, optionally after
+// a dForce simulation, under one distant light. Built from
+// calib/scenes/Calib-L-Distant-45 by scripts/dev/daz-script.sh with
+// DONE_FILE=<out>.done. Arguments: base .duf, figure .duf, item .duf or "-",
+// pose .duf or "-", simulate ("1" runs DAZ's dForce simulation with the
+// scene's default simulation settings and the product's own surface
+// settings), sun pitch, sun yaw (degrees), out .duf, "--", then the content
+// directories. The cubes, sphere and floor go; the distant light stays
+// (turned here, its intensity set by the generator). The .done file reports
+// the light's world direction and the head joint's world position (cm), which
+// the generator uses to place the cameras. ECMAScript 3, ASCII only.
+(function () {
+    var a = App.scriptArgs;
+    var sBase = a[0], sFigure = a[1], sItem = a[2], sPose = a[3], bSim = a[4] == "1";
+    var nPitch = parseFloat(a[5]), nYaw = parseFloat(a[6]), sOut = a[7];
+    var oContent = App.getContentMgr();
+    for (var i = 9; i < a.length; i++) oContent.addContentDirectory(a[i], false);
+    var sLog = "";
+    function done(s) {
+        var f = new DzFile(sOut + ".done");
+        f.open(DzFile.WriteOnly | DzFile.Truncate);
+        f.write(s + "\n" + sLog);
+        f.close();
+        App.delayedExit();
+    }
+    if (!oContent.openFile(sBase, false)) { done("base not opened"); return; }
+    var aGone = [], oLight = null;
+    for (var k = 0; k < Scene.getNumNodes(); k++) {
+        var o = Scene.getNode(k);
+        var sLabel = o.getLabel();
+        if (sLabel.indexOf("Cube") == 0 || sLabel == "Sphere" || sLabel == "Plane") aGone.push(o);
+        if (o.inherits("DzDistantLight")) oLight = o;
+    }
+    for (var g = 0; g < aGone.length; g++) Scene.removeNode(aGone[g]);
+    sLog += "removed " + aGone.length + "\n";
+    if (!oLight) { done("no distant light in the base"); return; }
+    oLight.getXRotControl().setValue(nPitch);
+    oLight.getYRotControl().setValue(nYaw);
+    oLight.getZRotControl().setValue(0);
+    var v = oLight.getWSRot().multVec(new DzVec3(0, 0, -1));
+    sLog += "light_dir " + v.x + " " + v.y + " " + v.z + "\n";
+    Scene.selectAllNodes(false);
+    sLog += "figure " + oContent.openFile(sFigure, true) + "\n";
+    var oFigure = null;
+    for (var m = 0; m < Scene.getNumNodes(); m++) {
+        var p = Scene.getNode(m);
+        if (p.inherits("DzFigure") && !oFigure) oFigure = p;
+    }
+    if (!oFigure) { done("figure not loaded"); return; }
+    sLog += "  " + oFigure.getLabel() + "\n";
+    function selectFigure() {
+        Scene.selectAllNodes(false);
+        oFigure.select(true);
+        Scene.setPrimarySelection(oFigure);
+    }
+    if (sPose != "-") {
+        selectFigure();
+        sLog += "pose " + oContent.openFile(sPose, true) + "\n";
+    }
+    if (sItem != "-") {
+        selectFigure();
+        sLog += "item " + oContent.openFile(sItem, true) + "\n";
+        for (var n = 0; n < Scene.getNumNodes(); n++) {
+            var q = Scene.getNode(n);
+            if (q.inherits("DzFigure") && q != oFigure) sLog += "  " + q.getLabel() + "\n";
+        }
+    }
+    if (bSim) {
+        var oSim = App.getSimulationMgr();
+        var oEngine = oSim.getActiveSimulationEngine();
+        sLog += "engine " + (oEngine ? oEngine.getName() : "none") + "\n";
+        var nStart = new Date().getTime();
+        var bFinished = false;
+        oSim.simulationFinished.connect(function () { bFinished = true; });
+        oSim.simulate();
+        while (oSim.isSimulating() && new Date().getTime() - nStart < 1800000) {
+            processEvents();
+            sleep(200);
+        }
+        sLog += "simulated " + ((new Date().getTime() - nStart) / 1000) + " s, finished signal " + bFinished + ", still simulating " + oSim.isSimulating() + "\n";
+    }
+    var oHead = oFigure.findBone("head");
+    if (oHead) {
+        var h = oHead.getWSPos();
+        sLog += "head " + h.x + " " + h.y + " " + h.z + "\n";
+    }
+    var b = oFigure.getWSBoundingBox();
+    sLog += "figure_box " + b.min.x + " " + b.min.y + " " + b.min.z + " " + b.max.x + " " + b.max.y + " " + b.max.z + "\n";
+    done("saved " + Scene.saveScene(sOut));
+})();
