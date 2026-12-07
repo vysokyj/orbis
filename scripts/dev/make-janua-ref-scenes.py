@@ -37,6 +37,9 @@ make-hair-set-scenes.py): JANUA_REF_GUI=1 builds with a DAZ window. The
 dForce result is saved in the scene (simulation_data on the hair's dynamic
 simulation modifier), so the queue renders it with no simulation step.
 
+A build whose item is not installed in the content library is skipped
+(Duchess dForce Hair for janua#243, 2026-12-07).
+
 Store content: the scenes stay out of git (BUILD / SCENES below are in
 ~/Library/Caches/orbis/janua-refs), and so do their renders.
 """
@@ -60,12 +63,18 @@ ROOT = os.path.expanduser('~/Library/Caches/orbis/janua-refs')
 BUILD = os.path.join(ROOT, 'build')
 SCENES = os.path.join(ROOT, 'scenes')
 G81F = 'People/Genesis 8 Female/Genesis 8.1 Basic Female.duf'
+CORPORATE = 'People/Genesis 8 Female/Hair/dForce Corporate Hair/dForce Corporate Hair G8F.duf'
+DUCHESS = 'People/Genesis 8 Female/Hair/PhilW/Duchess dForce Hair/Duchess Hair G8F.duf'
 # build: (figure, item or None, pose or None, simulate)
 BUILDS = {
     'alexa': (G81F, 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf', None, False),
     'alexa-sim': (G81F, 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf', None, True),
     'fringe': (G81F, 'People/Genesis 8.1 Female/Hair/dforce Fringe Benefits Hair/dforce Fringe Benefits Hair.duf', None, False),
     'pixie': (G81F, 'People/Genesis 8 Female/Hair/Messy Pixie Cut Hair/Messy Pixie Cut Hair.duf', None, False),
+    'corporate': (G81F, CORPORATE, None, False),
+    'corporate-sim': (G81F, CORPORATE, None, True),
+    'duchess': (G81F, DUCHESS, None, False),
+    'duchess-sim': (G81F, DUCHESS, None, True),
     'kneel': (G81F, None, 'People/Genesis 8 Female/Poses/Base Poses/Base Pose Kneeling A.duf', False),
 }
 # Janua's sun: Blender Euler XYZ (0.9, 0.1, 0.6), shining along its -Z;
@@ -87,6 +96,10 @@ SCENE_LIST = {
     'Janua-i167-Fringe-hpg0': ('fringe', {'PR Hairs (Per Guide)': 0}, ('front', 'back')),
     'Janua-i167-Fringe-tipsep0': ('fringe', {'PR Hair Tip Separation': 0.0}, ('front',)),
     'Janua-i245-MessyPixie': ('pixie', None, ('front', 'back')),
+    'Janua-i243-Corporate': ('corporate', None, ('front', 'back')),
+    'Janua-i243-Corporate-sim': ('corporate-sim', None, ('front', 'back')),
+    'Janua-i243-Duchess': ('duchess', None, ('front', 'back')),
+    'Janua-i243-Duchess-sim': ('duchess-sim', None, ('front', 'back')),
     'Janua-i179-G81-KneelingA': ('kneel', None, ('side', 'back')),
 }
 
@@ -225,6 +238,10 @@ def main():
     bases = {}
     for scene, (b, settings, views) in SCENE_LIST.items():
         if picked and b not in picked and scene not in picked:
+            continue
+        item = BUILDS[b][1]
+        if item and not os.path.exists(os.path.join(LIB, item)):
+            print(f'skipped {scene}: {item} is not installed in {LIB}')
             continue
         if b not in bases:
             path = os.path.join(BUILD, f'{b}.duf')
