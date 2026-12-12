@@ -31,14 +31,23 @@ Cameras and light mirror Janua's scripts/hair_reference.py (and api.frame):
   Highlights 1, Crush Blacks 0 (as the base).
 Kneeling (#179): no hair; side (from the figure's left, +x) and back,
 level at the figure box's centre, 50 mm, the whole box with a 10 % margin.
+Posed hair (janua#241): the pose is bone rotations in DAZ's own channels
+(degrees, limits off, as Janua's probe sets them unclamped), reported back
+in the .done file; `left` looks from the figure's left (+x), the `-wide`
+views stand 150 cm away, 10 cm under the head joint, for hair that hangs.
+A character's skin (janua#432): the character's own file as the figure,
+600 x 900, `front` (the whole box) and `portrait` (25 cm over the head
+joint to 45 cm under it), under this same sun and world - not a sun-sky:
+Janua's Nishita sky has no calibrated Iray twin, and the question is a
+ratio between two surfaces, so Janua renders its side under this light too.
 
 A headless DAZ segfaults saving a Genesis 8 figure with its hair (as in
 make-hair-set-scenes.py): JANUA_REF_GUI=1 builds with a DAZ window. The
 dForce result is saved in the scene (simulation_data on the hair's dynamic
 simulation modifier), so the queue renders it with no simulation step.
 
-A build whose item is not installed in the content library is skipped
-(Duchess dForce Hair for janua#243, 2026-12-07).
+A build whose figure or item is not installed in the content library is
+skipped (Duchess dForce Hair for janua#243, 2026-12-07).
 
 Store content: the scenes stay out of git (BUILD / SCENES below are in
 ~/Library/Caches/orbis/janua-refs), and so do their renders.
@@ -65,10 +74,16 @@ SCENES = os.path.join(ROOT, 'scenes')
 G81F = 'People/Genesis 8 Female/Genesis 8.1 Basic Female.duf'
 CORPORATE = 'People/Genesis 8 Female/Hair/dForce Corporate Hair/dForce Corporate Hair G8F.duf'
 DUCHESS = 'People/Genesis 8 Female/Hair/PhilW/Duchess dForce Hair/Duchess Hair G8F.duf'
-# build: (figure, item or None, pose or None, simulate)
+ALEXA = 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf'
+DAVIT = 'People/Genesis 8 Male/Characters/Redz Davit HD Genesis 8.1 Male.duf'
+# janua#241's poses, bone: DAZ X / Y / Z rotation (degrees): bent forward
+# 75 degrees over abdomen and chest; neck and head turned 70 degrees.
+FWD = {'abdomenLower': (20, 0, 0), 'abdomenUpper': (20, 0, 0), 'chestLower': (20, 0, 0), 'chestUpper': (15, 0, 0)}
+TURN = {'neckLower': (0, 25, 0), 'neckUpper': (0, 20, 0), 'head': (0, 25, 0)}
+# build: (figure, item or None, pose file or bone rotations or None, simulate)
 BUILDS = {
-    'alexa': (G81F, 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf', None, False),
-    'alexa-sim': (G81F, 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf', None, True),
+    'alexa': (G81F, ALEXA, None, False),
+    'alexa-sim': (G81F, ALEXA, None, True),
     'fringe': (G81F, 'People/Genesis 8.1 Female/Hair/dforce Fringe Benefits Hair/dforce Fringe Benefits Hair.duf', None, False),
     'pixie': (G81F, 'People/Genesis 8 Female/Hair/Messy Pixie Cut Hair/Messy Pixie Cut Hair.duf', None, False),
     'corporate': (G81F, CORPORATE, None, False),
@@ -76,6 +91,9 @@ BUILDS = {
     'duchess': (G81F, DUCHESS, None, False),
     'duchess-sim': (G81F, DUCHESS, None, True),
     'kneel': (G81F, None, 'People/Genesis 8 Female/Poses/Base Poses/Base Pose Kneeling A.duf', False),
+    'alexa-fwd-sim': (G81F, ALEXA, FWD, True),
+    'alexa-turn-sim': (G81F, ALEXA, TURN, True),
+    'davit': (DAVIT, None, None, False),
 }
 # Janua's sun: Blender Euler XYZ (0.9, 0.1, 0.6), shining along its -Z;
 # in DAZ axes (-0.4935, -0.6185, -0.6115): pitch / yaw of the light's -Z.
@@ -87,8 +105,9 @@ WORLD = (0.35, 0.38, 0.42)
 EV = 13.43
 FOCAL, FRAME_WIDTH = 50.0, 36.0
 SIZE = (640, 800)
-HAIR_VIEWS = {'front': ((0.0, 12.0, 75.0), 0.0), 'back': ((0.0, 12.0, -75.0), 180.0)}
-# scene: (build, variant settings by DZ__SPS_ channel label or None, views)
+HAIR_VIEWS = {'front': ((0.0, 12.0, 75.0), 0.0), 'back': ((0.0, 12.0, -75.0), 180.0), 'left': ((75.0, 12.0, 0.0), 90.0),
+              'front-wide': ((0.0, -10.0, 150.0), 0.0), 'left-wide': ((150.0, -10.0, 0.0), 90.0)}
+# scene: (build, variant settings by DZ__SPS_ channel label or None, views[, image size])
 SCENE_LIST = {
     'Janua-i184-Alexa': ('alexa', None, ('front', 'back')),
     'Janua-i184-Alexa-sim': ('alexa-sim', None, ('front', 'back')),
@@ -101,6 +120,10 @@ SCENE_LIST = {
     'Janua-i243-Duchess': ('duchess', None, ('front', 'back')),
     'Janua-i243-Duchess-sim': ('duchess-sim', None, ('front', 'back')),
     'Janua-i179-G81-KneelingA': ('kneel', None, ('side', 'back')),
+    'Janua-i241-Alexa-sim': ('alexa-sim', None, ('front', 'left')),
+    'Janua-i241-Alexa-fwd-sim': ('alexa-fwd-sim', None, ('front-wide', 'left-wide')),
+    'Janua-i241-Alexa-turn-sim': ('alexa-turn-sim', None, ('front', 'left')),
+    'Janua-i432-Davit': ('davit', None, ('front', 'portrait'), (600, 900)),
 }
 
 
@@ -116,13 +139,20 @@ def build(name):
         env['HEADLESS'] = '0'
     subprocess.run([os.path.join(here, 'daz-script.sh'), os.path.join(here, 'daz-build-janua-ref-scene.dsa'),
                     os.path.join(CALIB, 'Calib-L-Distant-45.duf'), os.path.join(LIB, figure),
-                    os.path.join(LIB, item) if item else '-', os.path.join(LIB, pose) if pose else '-',
+                    os.path.join(LIB, item) if item else '-', pose_arg(pose),
                     '1' if sim else '0', f'{SUN_PITCH:.4f}', f'{SUN_YAW:.4f}', out, '--'], env=env, check=False)
     log = open(done).read() if os.path.exists(done) else 'no .done'
     print(f'{name}: {log.strip()}')
     if not log.startswith('saved 0'):
         sys.exit(f'{name}: build failed')
     return out
+
+
+def pose_arg(pose):
+    """A pose file's path, or bone rotations as bones:<bone>=<x>/<y>/<z>,..."""
+    if isinstance(pose, dict):
+        return 'bones:' + ','.join(f'{b}={x}/{y}/{z}' for b, (x, y, z) in pose.items())
+    return os.path.join(LIB, pose) if pose else '-'
 
 
 def report(path):
@@ -171,7 +201,7 @@ def chan(n, cid, value, d=None, extra=None):
                     c['channel'].update(extra)
 
 
-def setup(d, rep):
+def setup(d, rep, size):
     """Light, dome, tone mapper and image size, the same in every scene."""
     got = rep['light_dir']
     assert sum(a * b for a, b in zip(got, SUN_DIR)) > 0.999, f'light direction {got}, wanted {SUN_DIR}'
@@ -194,22 +224,27 @@ def setup(d, rep):
     chan(env, 'Draw Dome', True, d)
     chan(env, 'Draw Ground', False, d)
     ro = next(x for x in d['scene']['extra'] if x.get('type') == 'studio_render_settings')['render_options']
-    ro['imageSize'] = list(SIZE)
-    ro['aspect_ratio'] = [4, 5]
+    ro['imageSize'] = list(size)
+    ro['aspect_ratio'] = aspect(size)
 
 
-def camera(d, pos, yaw):
+def aspect(size):
+    g = math.gcd(*size)
+    return [size[0] // g, size[1] // g]
+
+
+def camera(d, pos, yaw, size):
     cam = hairset.lib_node(d, kind='camera')
     hairset.transform(cam, pos, (0.0, yaw, 0.0))
     chan(cam, 'Focal Length', FOCAL, d)
     chan(cam, 'Frame Width', FRAME_WIDTH, d)
     chan(cam, 'DOF', False, d)
-    chan(cam, 'Pixel Size', list(SIZE), d)
-    chan(cam, 'Aspect Ratio', [4, 5], d)
+    chan(cam, 'Pixel Size', list(size), d)
+    chan(cam, 'Aspect Ratio', aspect(size), d)
     chan(cam, 'Dimension Preset', 'Custom', d)
 
 
-def view(rep, v, body):
+def view(rep, v, body, size):
     if not body:
         off, yaw = HAIR_VIEWS[v]
         h = rep['head']
@@ -219,14 +254,19 @@ def view(rep, v, body):
     lo, hi = b[:3], b[3:]
     c = [(a + z) / 2 for a, z in zip(lo, hi)]
     tan_v = FRAME_WIDTH / 2 / FOCAL
-    tan_w = tan_v * SIZE[0] / SIZE[1]
+    tan_w = tan_v * size[0] / size[1]
     height = hi[1] - lo[1]
+    if v == 'portrait':  # head and chest, from the front
+        h = rep['head']
+        return [h[0], h[1] - 10.0, hi[2] + 35.0 / tan_v * 1.1], 0.0
     if v == 'side':  # from the figure's left (+x), looking along -x
         width, depth = hi[2] - lo[2], hi[0] - lo[0]
         dist = max(height / 2 / tan_v, width / 2 / tan_w) * 1.1 + depth / 2
         return [c[0] + dist, c[1], c[2]], 90.0
     width, depth = hi[0] - lo[0], hi[2] - lo[2]
     dist = max(height / 2 / tan_v, width / 2 / tan_w) * 1.1 + depth / 2
+    if v == 'front':
+        return [c[0], c[1], c[2] + dist], 0.0
     return [c[0], c[1], c[2] - dist], 180.0
 
 
@@ -236,12 +276,13 @@ def main():
     os.makedirs(SCENES, exist_ok=True)
     world_hdr()
     bases = {}
-    for scene, (b, settings, views) in SCENE_LIST.items():
+    for scene, (b, settings, views, *rest) in SCENE_LIST.items():
         if picked and b not in picked and scene not in picked:
             continue
-        item = BUILDS[b][1]
-        if item and not os.path.exists(os.path.join(LIB, item)):
-            print(f'skipped {scene}: {item} is not installed in {LIB}')
+        size = rest[0] if rest else SIZE
+        missing = [f for f in BUILDS[b][:2] if f and not os.path.exists(os.path.join(LIB, f))]
+        if missing:
+            print(f'skipped {scene}: {missing[0]} is not installed in {LIB}')
             continue
         if b not in bases:
             path = os.path.join(BUILD, f'{b}.duf')
@@ -256,11 +297,11 @@ def main():
                 print(f'kept {dst}')
                 continue
             d = copy.deepcopy(d0)
-            setup(d, rep)
+            setup(d, rep, size)
             if settings:
                 print(f'  {name}: {hairset.sps_set(d, {k: (lambda old, x=x: x) for k, x in settings.items()})} surface channels')
-            pos, yaw = view(rep, v, BUILDS[b][1] is None)
-            camera(d, pos, yaw)
+            pos, yaw = view(rep, v, BUILDS[b][1] is None, size)
+            camera(d, pos, yaw, size)
             d['asset_info']['id'] = f'/Scenes/{name}.duf'
             duf_camera.ensure(d)
             duf_io.save(dst, d)

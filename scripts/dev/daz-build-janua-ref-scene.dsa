@@ -3,7 +3,8 @@
 // a dForce simulation, under one distant light. Built from
 // calib/scenes/Calib-L-Distant-45 by scripts/dev/daz-script.sh with
 // DONE_FILE=<out>.done. Arguments: base .duf, figure .duf, item .duf or "-",
-// pose .duf or "-", simulate ("1" runs DAZ's dForce simulation with the
+// pose .duf, "bones:<bone>=<x>/<y>/<z>,..." (rotations in degrees, set with
+// the bones' limits off and reported back as "bone" lines) or "-", simulate ("1" runs DAZ's dForce simulation with the
 // scene's default simulation settings and the product's own surface
 // settings), sun pitch, sun yaw (degrees), out .duf, "--", then the content
 // directories. The cubes, sphere and floor go; the distant light stays
@@ -54,7 +55,21 @@
         oFigure.select(true);
         Scene.setPrimarySelection(oFigure);
     }
-    if (sPose != "-") {
+    if (sPose.indexOf("bones:") == 0) {
+        var aBones = sPose.substring(6).split(",");
+        for (var r = 0; r < aBones.length; r++) {
+            var aPair = aBones[r].split("=");
+            var oBone = oFigure.findBone(aPair[0]);
+            if (!oBone) { done("no bone " + aPair[0]); return; }
+            var aRot = aPair[1].split("/");
+            var aCtl = [oBone.getXRotControl(), oBone.getYRotControl(), oBone.getZRotControl()];
+            for (var c = 0; c < 3; c++) {
+                aCtl[c].setIsClamped(false);
+                aCtl[c].setValue(parseFloat(aRot[c]));
+            }
+            sLog += "bone " + aPair[0] + " " + aCtl[0].getValue() + " " + aCtl[1].getValue() + " " + aCtl[2].getValue() + "\n";
+        }
+    } else if (sPose != "-") {
         selectFigure();
         sLog += "pose " + oContent.openFile(sPose, true) + "\n";
     }
