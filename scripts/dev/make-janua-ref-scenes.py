@@ -80,7 +80,11 @@ DAVIT = 'People/Genesis 8 Male/Characters/Redz Davit HD Genesis 8.1 Male.duf'
 # 75 degrees over abdomen and chest; neck and head turned 70 degrees.
 FWD = {'abdomenLower': (20, 0, 0), 'abdomenUpper': (20, 0, 0), 'chestLower': (20, 0, 0), 'chestUpper': (15, 0, 0)}
 TURN = {'neckLower': (0, 25, 0), 'neckUpper': (0, 20, 0), 'head': (0, 25, 0)}
-# build: (figure, item or None, pose file or bone rotations or None, simulate)
+# janua#444: DAZ's default timeline stabilizes for 1 s after the pose's 1 s
+# transition; 4 s tells hair at rest from hair still falling.
+LONG = {'Stabilization Time': 4}
+# build: (figure, item or None, pose file or bone rotations or None,
+# simulate: False, True or simulation settings by label)
 BUILDS = {
     'alexa': (G81F, ALEXA, None, False),
     'alexa-sim': (G81F, ALEXA, None, True),
@@ -94,6 +98,8 @@ BUILDS = {
     'alexa-fwd-sim': (G81F, ALEXA, FWD, True),
     'alexa-turn-sim': (G81F, ALEXA, TURN, True),
     'davit': (DAVIT, None, None, False),
+    'alexa-sim-long': (G81F, ALEXA, None, LONG),
+    'alexa-fwd-sim-long': (G81F, ALEXA, FWD, LONG),
 }
 # Janua's sun: Blender Euler XYZ (0.9, 0.1, 0.6), shining along its -Z;
 # in DAZ axes (-0.4935, -0.6185, -0.6115): pitch / yaw of the light's -Z.
@@ -124,6 +130,8 @@ SCENE_LIST = {
     'Janua-i241-Alexa-fwd-sim': ('alexa-fwd-sim', None, ('front-wide', 'left-wide')),
     'Janua-i241-Alexa-turn-sim': ('alexa-turn-sim', None, ('front', 'left')),
     'Janua-i432-Davit': ('davit', None, ('front', 'portrait'), (600, 900)),
+    'Janua-i444-Alexa-sim-long': ('alexa-sim-long', None, ('front', 'left')),
+    'Janua-i444-Alexa-fwd-sim-long': ('alexa-fwd-sim-long', None, ('front-wide', 'left-wide')),
 }
 
 
@@ -140,7 +148,7 @@ def build(name):
     subprocess.run([os.path.join(here, 'daz-script.sh'), os.path.join(here, 'daz-build-janua-ref-scene.dsa'),
                     os.path.join(CALIB, 'Calib-L-Distant-45.duf'), os.path.join(LIB, figure),
                     os.path.join(LIB, item) if item else '-', pose_arg(pose),
-                    '1' if sim else '0', f'{SUN_PITCH:.4f}', f'{SUN_YAW:.4f}', out, '--'], env=env, check=False)
+                    sim_arg(sim), f'{SUN_PITCH:.4f}', f'{SUN_YAW:.4f}', out, '--'], env=env, check=False)
     log = open(done).read() if os.path.exists(done) else 'no .done'
     print(f'{name}: {log.strip()}')
     if not log.startswith('saved 0'):
@@ -153,6 +161,13 @@ def pose_arg(pose):
     if isinstance(pose, dict):
         return 'bones:' + ','.join(f'{b}={x}/{y}/{z}' for b, (x, y, z) in pose.items())
     return os.path.join(LIB, pose) if pose else '-'
+
+
+def sim_arg(sim):
+    """0, 1, or 1:<label>=<value>,... with simulation settings."""
+    if isinstance(sim, dict):
+        return '1:' + ','.join(f'{k}={v}' for k, v in sim.items())
+    return '1' if sim else '0'
 
 
 def report(path):

@@ -3,6 +3,8 @@
 // a dForce simulation, under one distant light. Built from
 // calib/scenes/Calib-L-Distant-45 by scripts/dev/daz-script.sh with
 // DONE_FILE=<out>.done. Arguments: base .duf, figure .duf, item .duf or "-",
+// simulate may carry settings: "1:<label>=<value>,..." (reported back as
+// "sim_setting" lines).
 // pose .duf, "bones:<bone>=<x>/<y>/<z>,..." (rotations in degrees, set with
 // the bones' limits off and reported back as "bone" lines) or "-", simulate ("1" runs DAZ's dForce simulation with the
 // scene's default simulation settings and the product's own surface
@@ -13,7 +15,8 @@
 // the generator uses to place the cameras. ECMAScript 3, ASCII only.
 (function () {
     var a = App.scriptArgs;
-    var sBase = a[0], sFigure = a[1], sItem = a[2], sPose = a[3], bSim = a[4] == "1";
+    var sBase = a[0], sFigure = a[1], sItem = a[2], sPose = a[3], bSim = a[4].charAt(0) == "1";
+    var aSimSet = a[4].length > 2 ? a[4].substring(2).split(",") : [];
     var nPitch = parseFloat(a[5]), nYaw = parseFloat(a[6]), sOut = a[7];
     var oContent = App.getContentMgr();
     for (var i = 9; i < a.length; i++) oContent.addContentDirectory(a[i], false);
@@ -85,6 +88,29 @@
         var oSim = App.getSimulationMgr();
         var oEngine = oSim.getActiveSimulationEngine();
         sLog += "engine " + (oEngine ? oEngine.getName() : "none") + "\n";
+        // Simulation settings by label, e.g. "Stabilization Time=4": on the
+        // simulation elements (where the scene file keeps them),
+        // else its property holder or global settings.
+        for (var t = 0; t < aSimSet.length; t++) {
+            var aSet = aSimSet[t].split("=");
+            var aHolders = [];
+            // The engine's getSimulationElements takes a C++ list and is
+            // not scriptable; the manager hands the same elements out.
+            try {
+                var aElems = oSim.getSimulationElementObjects();
+                for (var e = 0; aElems && e < aElems.length; e++) aHolders.push(aElems[e]);
+            } catch (x1) { sLog += "no element objects: " + x1 + "\n"; }
+            try { aHolders.push(oEngine.getPropertyHolder()); } catch (x2) {}
+            try { aHolders.push(oEngine.getGlobalSimulationSettings()); } catch (x3) {}
+            var oProp = null;
+            for (var u = 0; u < aHolders.length && !oProp; u++) {
+                if (aHolders[u] && aHolders[u].findPropertyByLabel) oProp = aHolders[u].findPropertyByLabel(aSet[0]);
+                if (!oProp && aHolders[u] && aHolders[u].findProperty) oProp = aHolders[u].findProperty(aSet[0]);
+            }
+            if (!oProp) { done("no simulation setting " + aSet[0]); return; }
+            oProp.setValue(parseFloat(aSet[1]));
+            sLog += "sim_setting " + aSet[0] + " " + oProp.getValue() + "\n";
+        }
         var nStart = new Date().getTime();
         var bFinished = false;
         oSim.simulationFinished.connect(function () { bFinished = true; });
