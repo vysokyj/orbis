@@ -76,6 +76,8 @@ CORPORATE = 'People/Genesis 8 Female/Hair/dForce Corporate Hair/dForce Corporate
 DUCHESS = 'People/Genesis 8 Female/Hair/PhilW/Duchess dForce Hair/Duchess Hair G8F.duf'
 ALEXA = 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf'
 DAVIT = 'People/Genesis 8 Male/Characters/Redz Davit HD Genesis 8.1 Male.duf'
+BRAIDS = 'People/Genesis 8 Female/Hair/Toyen/Cute Braids/Cute Braids.duf'
+BRAID_POSES = 'People/Genesis 8 Female/Hair/Toyen/Cute Braids/Pose Presets/Cute Braids '
 # janua#241's poses, bone: DAZ X / Y / Z rotation (degrees): bent forward
 # 75 degrees over abdomen and chest; neck and head turned 70 degrees.
 FWD = {'abdomenLower': (20, 0, 0), 'abdomenUpper': (20, 0, 0), 'chestLower': (20, 0, 0), 'chestUpper': (15, 0, 0)}
@@ -83,8 +85,9 @@ TURN = {'neckLower': (0, 25, 0), 'neckUpper': (0, 20, 0), 'head': (0, 25, 0)}
 # janua#444: DAZ's default timeline stabilizes for 1 s after the pose's 1 s
 # transition; 4 s tells hair at rest from hair still falling.
 LONG = {'Stabilization Time': 4}
-# build: (figure, item or None, pose file or bone rotations or None,
-# simulate: False, True or simulation settings by label)
+# build: (figure, item or None - or (item, the item's own pose preset) -,
+# pose file or bone rotations or None, simulate: False, True or simulation
+# settings by label)
 BUILDS = {
     'alexa': (G81F, ALEXA, None, False),
     'alexa-sim': (G81F, ALEXA, None, True),
@@ -100,6 +103,12 @@ BUILDS = {
     'davit': (DAVIT, None, None, False),
     'alexa-sim-long': (G81F, ALEXA, None, LONG),
     'alexa-fwd-sim-long': (G81F, ALEXA, FWD, LONG),
+    # janua#379: a hair with a bone chain per braid, as it loads and under
+    # three of its own pose presets (unsimulated: where the bones put it).
+    'braids': (G81F, BRAIDS, None, False),
+    'braids-back': (G81F, (BRAIDS, BRAID_POSES + 'Braids Back.duf'), None, False),
+    'braids-lback': (G81F, (BRAIDS, BRAID_POSES + 'LBraid Back.duf'), None, False),
+    'braids-windfwd': (G81F, (BRAIDS, BRAID_POSES + 'WindFwd.duf'), None, False),
 }
 # Janua's sun: Blender Euler XYZ (0.9, 0.1, 0.6), shining along its -Z;
 # in DAZ axes (-0.4935, -0.6185, -0.6115): pitch / yaw of the light's -Z.
@@ -112,7 +121,8 @@ EV = 13.43
 FOCAL, FRAME_WIDTH = 50.0, 36.0
 SIZE = (640, 800)
 HAIR_VIEWS = {'front': ((0.0, 12.0, 75.0), 0.0), 'back': ((0.0, 12.0, -75.0), 180.0), 'left': ((75.0, 12.0, 0.0), 90.0),
-              'front-wide': ((0.0, -10.0, 150.0), 0.0), 'left-wide': ((150.0, -10.0, 0.0), 90.0)}
+              'front-wide': ((0.0, -10.0, 150.0), 0.0), 'left-wide': ((150.0, -10.0, 0.0), 90.0),
+              'back-wide': ((0.0, -10.0, -150.0), 180.0)}
 # scene: (build, variant settings by DZ__SPS_ channel label or None, views[, image size])
 SCENE_LIST = {
     'Janua-i184-Alexa': ('alexa', None, ('front', 'back')),
@@ -132,6 +142,10 @@ SCENE_LIST = {
     'Janua-i432-Davit': ('davit', None, ('front', 'portrait'), (600, 900)),
     'Janua-i444-Alexa-sim-long': ('alexa-sim-long', None, ('front', 'left')),
     'Janua-i444-Alexa-fwd-sim-long': ('alexa-fwd-sim-long', None, ('front-wide', 'left-wide')),
+    'Janua-i379-Braids': ('braids', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i379-Braids-back': ('braids-back', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i379-Braids-lback': ('braids-lback', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i379-Braids-windfwd': ('braids-windfwd', None, ('front-wide', 'left-wide', 'back-wide')),
 }
 
 
@@ -147,13 +161,20 @@ def build(name):
         env['HEADLESS'] = '0'
     subprocess.run([os.path.join(here, 'daz-script.sh'), os.path.join(here, 'daz-build-janua-ref-scene.dsa'),
                     os.path.join(CALIB, 'Calib-L-Distant-45.duf'), os.path.join(LIB, figure),
-                    os.path.join(LIB, item) if item else '-', pose_arg(pose),
+                    item_arg(item), pose_arg(pose),
                     sim_arg(sim), f'{SUN_PITCH:.4f}', f'{SUN_YAW:.4f}', out, '--'], env=env, check=False)
     log = open(done).read() if os.path.exists(done) else 'no .done'
     print(f'{name}: {log.strip()}')
     if not log.startswith('saved 0'):
         sys.exit(f'{name}: build failed')
     return out
+
+
+def item_arg(item):
+    """The item's path, <item>|<its pose preset>, or - for none."""
+    if isinstance(item, tuple):
+        return '|'.join(os.path.join(LIB, f) for f in item)
+    return os.path.join(LIB, item) if item else '-'
 
 
 def pose_arg(pose):
@@ -295,7 +316,8 @@ def main():
         if picked and b not in picked and scene not in picked:
             continue
         size = rest[0] if rest else SIZE
-        missing = [f for f in BUILDS[b][:2] if f and not os.path.exists(os.path.join(LIB, f))]
+        files = [BUILDS[b][0]] + list(BUILDS[b][1] if isinstance(BUILDS[b][1], tuple) else [BUILDS[b][1]])
+        missing = [f for f in files if f and not os.path.exists(os.path.join(LIB, f))]
         if missing:
             print(f'skipped {scene}: {missing[0]} is not installed in {LIB}')
             continue

@@ -442,6 +442,30 @@ SPARSE = sps_scale('Additional PR Hairs Density (cm^2)', 0.1)
 STRAND_SET = [('-sparse', SPARSE), ('-noclump', pr(NOCLUMP)), ('-noscrag', pr(NOSCRAG)),
               ('-part180', pr({'PR Auto Parting Angle': 180.0})),
               ('-pure', chain(SPARSE, pr(NOCLUMP), pr(NOSCRAG)))]
+# Janua #77, second round: what the generator's remaining settings mean,
+# each on -pure (sparse, no clumping, no scraggle: single hairs readable):
+# -rlen0 / -rlen30 Random Length Amount 0 / 30 (its unit: per cent or cm);
+# -hpg4 four generated hairs per guide at the product's radius, -hpg4-rad1
+# at Distribution Radius 1 (its unit), -hpg4-rad1-tip1 with Tip Separation
+# 1 too (tips as far apart as roots, or a different measure); -bare no
+# random length, pitch, roll, yaw or frizz either (the interpolation
+# alone: what is left of the puff over Wayward's crown). The scraggle on
+# sparse hair without clumping: -scrag1 the first scraggle alone,
+# -scrag1-freq4 its Frequency times 4 (which way the frequency runs).
+PURE = chain(SPARSE, pr(NOCLUMP), pr(NOSCRAG))
+HPG4 = {'PR Hairs (Per Guide)': 4}
+BARE = {'PR Random Length Amount (Max)': 0.0, 'PR Random Pitch Angle': 0.0, 'PR Random Roll Angle': 0.0,
+        'PR Random Yaw Angle': 0.0, 'PR Frizz Base Amount': 0.0, 'PR Frizz Tip Amount': 0.0}
+SCRAG1 = chain(SPARSE, pr(NOCLUMP), pr({'PR Scraggliness 2': 0.0}))
+STRAND_SET += [('-pure-rlen0', chain(PURE, pr({'PR Random Length Amount (Max)': 0.0}))),
+               ('-pure-rlen30', chain(PURE, pr({'PR Random Length Amount (Max)': 30.0}))),
+               ('-pure-hpg4', chain(PURE, pr(HPG4))),
+               ('-pure-hpg4-rad1', chain(PURE, pr(dict(HPG4, **{'PR Hair Distribution Radius': 1.0})))),
+               ('-pure-hpg4-rad1-tip1', chain(PURE, pr(dict(HPG4, **{'PR Hair Distribution Radius': 1.0,
+                                                                     'PR Hair Tip Separation': 1.0})))),
+               ('-pure-bare', chain(PURE, pr(BARE))),
+               ('-scrag1', SCRAG1),
+               ('-scrag1-freq4', chain(SCRAG1, sps_scale('PR Scraggle 1 Frequency', 4.0)))]
 STRAND_VARIANTS = {'Corporate': STRAND_SET, 'Wayward': STRAND_SET}
 
 

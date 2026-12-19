@@ -28,6 +28,9 @@ a plane under an HDRI) that each change one thing, written beside it.
   a Genesis 9 face's values - lobe 1 / lobe 2 / both, roughness 0.45 -
   0.75 - under the HDRI and in the mid-grey furnace dome (Janua #44: is
   the off-highlight excess of Janua's G9 faces the lobe's tail?).
+- Calib-PBRSkin-Lobe2-Furnace: lobe 1 alone in the furnace over its
+  reflectivity, weight and near a mirror (Janua #44: the lobe's Fresnel by
+  view angle).
 - Calib-Tone-*: Iray tone mapping off the calibrated defaults — Burn
   Highlights, Crush Blacks, Gamma — to check the tone LUT's curve (#14),
   fitted so far on Gladiator alone.
@@ -2863,6 +2866,29 @@ LOBE_VARIANTS = [
 ]
 pbr_spheres('Calib-PBRSkin-Lobe', LOBE_VARIANTS)
 pbr_spheres('Calib-PBRSkin-Lobe-Furnace', LOBE_VARIANTS)
+dome_file(made[-1][0])
+
+# Calib-PBRSkin-Lobe2-Furnace (Janua #44, second round): -Lobe-Furnace put
+# Janua's dual lobe 1.1 - 1.25 x over Iray at view angles of 30 - 60
+# degrees for every roughness, either lobe: the angle dependence of its
+# Fresnel / albedo. Lobe 1 alone in the furnace over Dual Lobe Specular
+# Reflectivity 0 / 0.125 / 1 (0.25 and 0.5 are -Lobe-Furnace's L1 and L7),
+# weight 0.5, and near a mirror (roughness 0.1: the Fresnel curve itself,
+# little of the microfacet albedo) at reflectivity 0 / 0.25 / 1.
+# (2026-12-19: written from -Lobe-Furnace's file with these values, the
+# Calib-Materials source scene being absent from the library that day.)
+LOBE1 = {**LOBE_DL, 'Dual Lobe Specular Ratio': 0.0}
+LOBE2_VARIANTS = [
+    ('F1 refl 0', LOBE_BLACK, {**LOBE1, 'Dual Lobe Specular Reflectivity': 0.0}),
+    ('F2 refl 0.125', LOBE_BLACK, {**LOBE1, 'Dual Lobe Specular Reflectivity': 0.125}),
+    ('F3 refl 1', LOBE_BLACK, {**LOBE1, 'Dual Lobe Specular Reflectivity': 1.0}),
+    ('F4 weight 0.5', LOBE_BLACK, {**LOBE1, 'Dual Lobe Specular Weight': 0.5}),
+    ('F5 r0.1 refl 0', LOBE_BLACK, {**LOBE1, 'Specular Lobe 1 Roughness': 0.1, 'Dual Lobe Specular Reflectivity': 0.0}),
+    ('F6 r0.1 refl 0.25', LOBE_BLACK, {**LOBE1, 'Specular Lobe 1 Roughness': 0.1}),
+    ('F7 r0.1 refl 1', LOBE_BLACK, {**LOBE1, 'Specular Lobe 1 Roughness': 0.1, 'Dual Lobe Specular Reflectivity': 1.0}),
+    ('F8 black matte', LOBE_BLACK, {}),
+]
+pbr_spheres('Calib-PBRSkin-Lobe2-Furnace', LOBE2_VARIANTS)
 dome_file(made[-1][0])
 
 # Scene dumps: scripts/dev/daz-dump.sh (DAZ evaluates each scene headless).

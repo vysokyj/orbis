@@ -2,7 +2,9 @@
 // a figure, optionally posed, optionally wearing one item, optionally after
 // a dForce simulation, under one distant light. Built from
 // calib/scenes/Calib-L-Distant-45 by scripts/dev/daz-script.sh with
-// DONE_FILE=<out>.done. Arguments: base .duf, figure .duf, item .duf or "-",
+// DONE_FILE=<out>.done. Arguments: base .duf, figure .duf, item .duf or "-"
+// (or "<item .duf>|<pose preset .duf>": the item's own pose preset, applied
+// to the figures it brought and reported back as "item_pose" lines),
 // simulate may carry settings: "1:<label>=<value>,..." (reported back as
 // "sim_setting" lines).
 // pose .duf, "bones:<bone>=<x>/<y>/<z>,..." (rotations in degrees, set with
@@ -77,11 +79,25 @@
         sLog += "pose " + oContent.openFile(sPose, true) + "\n";
     }
     if (sItem != "-") {
+        // "<item>|<pose preset>": the item's own pose preset (a hair's
+        // bones), applied to each figure the item brought, selected alone.
+        var sItemPose = "";
+        if (sItem.indexOf("|") > 0) {
+            sItemPose = sItem.substring(sItem.indexOf("|") + 1);
+            sItem = sItem.substring(0, sItem.indexOf("|"));
+        }
         selectFigure();
         sLog += "item " + oContent.openFile(sItem, true) + "\n";
+        var aWorn = [];
         for (var n = 0; n < Scene.getNumNodes(); n++) {
             var q = Scene.getNode(n);
-            if (q.inherits("DzFigure") && q != oFigure) sLog += "  " + q.getLabel() + "\n";
+            if (q.inherits("DzFigure") && q != oFigure) { sLog += "  " + q.getLabel() + "\n"; aWorn.push(q); }
+        }
+        for (var w = 0; sItemPose != "" && w < aWorn.length; w++) {
+            Scene.selectAllNodes(false);
+            aWorn[w].select(true);
+            Scene.setPrimarySelection(aWorn[w]);
+            sLog += "item_pose " + aWorn[w].getLabel() + " " + oContent.openFile(sItemPose, true) + "\n";
         }
     }
     if (bSim) {
