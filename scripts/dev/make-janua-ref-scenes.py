@@ -46,6 +46,16 @@ make-hair-set-scenes.py): JANUA_REF_GUI=1 builds with a DAZ window. The
 dForce result is saved in the scene (simulation_data on the hair's dynamic
 simulation modifier), so the queue renders it with no simulation step.
 
+Rigidity groups on a character far from the base (janua#455): Mouse King
+with two hairs and a hat, the wide views. A dual lobe hair at Line
+Tessellation Sides 1 (janua#457, #459): the free G8F dForce Hair Mohawk, a
+scene subset that carries its own Genesis 8 Female - loaded alone as the
+figure (HAIR_SUBSETS: hair views), or as the item on Genesis 8.1, where the
+build script fits the hair to the figure and removes the base the subset
+brought. A scene's variant is settings by DZ__SPS_ channel label, or a
+function of the scene (sides, no transmission, the tone mapper's Gamma:
+janua#460).
+
 A build whose figure or item is not installed in the content library is
 skipped (Duchess dForce Hair for janua#243, 2026-12-07).
 
@@ -77,6 +87,11 @@ DUCHESS = 'People/Genesis 8 Female/Hair/PhilW/Duchess dForce Hair/Duchess Hair G
 ALEXA = 'People/Genesis 8 Female/Hair/dForce Alexa Hair/Alexa Hair.duf'
 DAVIT = 'People/Genesis 8 Male/Characters/Redz Davit HD Genesis 8.1 Male.duf'
 BRAIDS = 'People/Genesis 8 Female/Hair/Toyen/Cute Braids/Cute Braids.duf'
+MOUSE_KING = 'People/Genesis 8 Male/Characters/Mouse King.duf'
+MOHAWK = 'People/Genesis 8 Female/Hair/Strand-Based Hair Samples/G8F dForce Hair Mohawk.duf'
+# Scene subsets that are a hair on its own figure: built as the figure,
+# framed as hair.
+HAIR_SUBSETS = {MOHAWK}
 BRAID_POSES = 'People/Genesis 8 Female/Hair/Toyen/Cute Braids/Pose Presets/Cute Braids '
 # janua#241's poses, bone: DAZ X / Y / Z rotation (degrees): bent forward
 # 75 degrees over abdomen and chest; neck and head turned 70 degrees.
@@ -109,6 +124,17 @@ BUILDS = {
     'braids-back': (G81F, (BRAIDS, BRAID_POSES + 'Braids Back.duf'), None, False),
     'braids-lback': (G81F, (BRAIDS, BRAID_POSES + 'LBraid Back.duf'), None, False),
     'braids-windfwd': (G81F, (BRAIDS, BRAID_POSES + 'WindFwd.duf'), None, False),
+    # janua#455: what DAZ does with rigidity groups on a character far from
+    # the base (locks with transform nodes, scale modes, a group without
+    # weights).
+    'mk-ardamir': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Ardamir Hair/Ardamir Hair Genesis 8 Male.duf', None, False),
+    'mk-ponytail': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Daz Originals/HS Daniel Ponytail Hair/HS DP Hair G8M.duf', None, False),
+    'mk-fedora': (MOUSE_KING, 'People/Genesis 8 Male/Accessories/Fun Mardi Gras Mix and Match/Fun Mardi Gras Male Fedora.duf', None, False),
+    # janua#457: the subset as it ships (Render Line Tessellation Sides 1,
+    # in the product's own file), on its own Genesis 8 Female;
+    # janua#459: the same hair on Genesis 8.1.
+    'mohawk': (MOHAWK, None, None, False),
+    'mohawk-g81': (G81F, MOHAWK, None, False),
 }
 # Janua's sun: Blender Euler XYZ (0.9, 0.1, 0.6), shining along its -Z;
 # in DAZ axes (-0.4935, -0.6185, -0.6115): pitch / yaw of the light's -Z.
@@ -123,7 +149,29 @@ SIZE = (640, 800)
 HAIR_VIEWS = {'front': ((0.0, 12.0, 75.0), 0.0), 'back': ((0.0, 12.0, -75.0), 180.0), 'left': ((75.0, 12.0, 0.0), 90.0),
               'front-wide': ((0.0, -10.0, 150.0), 0.0), 'left-wide': ((150.0, -10.0, 0.0), 90.0),
               'back-wide': ((0.0, -10.0, -150.0), 180.0)}
-# scene: (build, variant settings by DZ__SPS_ channel label or None, views[, image size])
+def notr(d):
+    """No transmission on the dual lobe hair surfaces (janua#457)."""
+    hits = 0
+    for m in d['scene']['materials']:
+        for e in m.get('extra', []):
+            for c in e.get('channels') or []:
+                if c['channel']['id'] in ('Root Transmission Color', 'Tip Transmission Color'):
+                    c['channel']['current_value'] = [0.0, 0.0, 0.0]
+                    hits += 1
+    assert hits, 'no transmission colour on any surface'
+    return hits
+
+
+def gamma(g):
+    """The tone mapper's Gamma (janua#460)."""
+    def run(d):
+        chan(hairset.lib_node(d, label='Tonemapper Options'), 'Gamma', g, d)
+        return g
+    return run
+
+
+# scene: (build, variant - settings by DZ__SPS_ channel label, a function of
+# the scene, or None -, views[, image size])
 SCENE_LIST = {
     'Janua-i184-Alexa': ('alexa', None, ('front', 'back')),
     'Janua-i184-Alexa-sim': ('alexa-sim', None, ('front', 'back')),
@@ -146,6 +194,14 @@ SCENE_LIST = {
     'Janua-i379-Braids-back': ('braids-back', None, ('front-wide', 'left-wide', 'back-wide')),
     'Janua-i379-Braids-lback': ('braids-lback', None, ('front-wide', 'left-wide', 'back-wide')),
     'Janua-i379-Braids-windfwd': ('braids-windfwd', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i455-MouseKing-Ardamir': ('mk-ardamir', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i455-MouseKing-Ponytail': ('mk-ponytail', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i455-MouseKing-Fedora': ('mk-fedora', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i457-Mohawk-T1': ('mohawk', None, ('front', 'left', 'back')),
+    'Janua-i457-Mohawk-T2': ('mohawk', lambda d: hairset.sides(d, 2), ('front', 'left', 'back')),
+    'Janua-i457-Mohawk-T1-notr': ('mohawk', notr, ('front', 'left', 'back')),
+    'Janua-i459-Mohawk-G81': ('mohawk-g81', None, ('front', 'left', 'back')),
+    'Janua-i460-Davit-g18': ('davit', gamma(1.8), ('front',), (600, 900)),
 }
 
 
@@ -335,9 +391,11 @@ def main():
                 continue
             d = copy.deepcopy(d0)
             setup(d, rep, size)
-            if settings:
+            if callable(settings):
+                print(f'  {name}: variant {settings(d)}')
+            elif settings:
                 print(f'  {name}: {hairset.sps_set(d, {k: (lambda old, x=x: x) for k, x in settings.items()})} surface channels')
-            pos, yaw = view(rep, v, BUILDS[b][1] is None, size)
+            pos, yaw = view(rep, v, BUILDS[b][1] is None and BUILDS[b][0] not in HAIR_SUBSETS, size)
             camera(d, pos, yaw, size)
             d['asset_info']['id'] = f'/Scenes/{name}.duf'
             duf_camera.ensure(d)

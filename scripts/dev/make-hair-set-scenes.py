@@ -225,7 +225,11 @@ def sides(d, n):
     mods = [m for m in d['scene'].get('modifiers', []) if any(e.get('type') == 'studio/modifier/line_tessellation' for e in m.get('extra', []))]
     assert mods, 'no line tessellation modifier'
     for m in mods:
-        ext = next(e for e in m['extra'] if e.get('type') == 'studio_modifier_channels')
+        # A scene that keeps the product's own sides carries no channels.
+        ext = next((e for e in m['extra'] if e.get('type') == 'studio_modifier_channels'), None)
+        if ext is None:
+            ext = {'type': 'studio_modifier_channels', 'channels': []}
+            m['extra'].append(ext)
         for w in ('Render', 'Viewport'):
             cid = f'{w} Line Tessellation Sides'
             c = next((c['channel'] for c in ext['channels'] if c['channel']['id'] == cid), None)
@@ -466,7 +470,19 @@ STRAND_SET += [('-pure-rlen0', chain(PURE, pr({'PR Random Length Amount (Max)': 
                ('-pure-bare', chain(PURE, pr(BARE))),
                ('-scrag1', SCRAG1),
                ('-scrag1-freq4', chain(SCRAG1, sps_scale('PR Scraggle 1 Frequency', 4.0)))]
-STRAND_VARIANTS = {'Corporate': STRAND_SET, 'Wayward': STRAND_SET}
+# Janua #452: #77's -scrag1 pair decided nothing (Wayward's Scraggle 1 is
+# mode 1, Clumping 1 Curves: without clumps it does nothing). On the hair as
+# it comes (full density, clumps on): -freq4 / -freq025 the Scraggle 1
+# Frequency times 4 / 0.25 (which way it runs, and whether along the hair),
+# -scrag5 its Mode 5 (Before Frizz: on every hair after the clumps).
+# Corporate's random angles, each alone at 30 degrees on -pure-bare (the
+# axis of each and whether it spreads to one side or both).
+WAYWARD_SET = [('-freq4', sps_scale('PR Scraggle 1 Frequency', 4.0)),
+               ('-freq025', sps_scale('PR Scraggle 1 Frequency', 0.25)),
+               ('-scrag5', pr({'PR Scraggle 1 Mode': 5}))]
+CORPORATE_SET = [(f'-pure-bare-{a.lower()}30', chain(PURE, pr(BARE), pr({f'PR Random {a} Angle': 30.0})))
+                 for a in ('Pitch', 'Yaw', 'Roll')]
+STRAND_VARIANTS = {'Corporate': STRAND_SET + CORPORATE_SET, 'Wayward': STRAND_SET + WAYWARD_SET}
 
 
 def main():

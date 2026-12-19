@@ -6,7 +6,9 @@
 // (or "<item .duf>|<pose preset .duf>": the item's own pose preset, applied
 // to the figures it brought and reported back as "item_pose" lines),
 // simulate may carry settings: "1:<label>=<value>,..." (reported back as
-// "sim_setting" lines).
+// "sim_setting" lines). An item that is a scene subset with its own base
+// figure (a hair on its Genesis 8 Female): the figures under that base are
+// fitted to our figure and the base goes ("refit" / "removed_base" lines).
 // pose .duf, "bones:<bone>=<x>/<y>/<z>,..." (rotations in degrees, set with
 // the bones' limits off and reported back as "bone" lines) or "-", simulate ("1" runs DAZ's dForce simulation with the
 // scene's default simulation settings and the product's own surface
@@ -92,6 +94,23 @@
         for (var n = 0; n < Scene.getNumNodes(); n++) {
             var q = Scene.getNode(n);
             if (q.inherits("DzFigure") && q != oFigure) { sLog += "  " + q.getLabel() + "\n"; aWorn.push(q); }
+        }
+        // A base figure the item brought (neither following ours nor under
+        // it): what hangs under it is fitted to our figure, the base goes.
+        var aBases = [];
+        for (var x = 0; x < aWorn.length; x++) {
+            if (!aWorn[x].getFollowTarget() && aWorn[x].getNodeParent() == null) aBases.push(aWorn[x]);
+        }
+        for (var y = 0; y < aBases.length; y++) {
+            for (var z = 0; z < aWorn.length; z++) {
+                if (aWorn[z].getNodeParent() != aBases[y]) continue;
+                oFigure.addNodeChild(aWorn[z], false);
+                aWorn[z].setFollowTarget(oFigure);
+                var oTarget = aWorn[z].getFollowTarget();
+                sLog += "refit " + aWorn[z].getLabel() + " -> " + (oTarget ? oTarget.getLabel() : "none") + "\n";
+            }
+            sLog += "removed_base " + aBases[y].getLabel() + "\n";
+            Scene.removeNode(aBases[y]);
         }
         for (var w = 0; sItemPose != "" && w < aWorn.length; w++) {
             Scene.selectAllNodes(false);
