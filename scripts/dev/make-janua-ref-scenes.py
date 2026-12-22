@@ -130,6 +130,11 @@ BUILDS = {
     'mk-ardamir': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Ardamir Hair/Ardamir Hair Genesis 8 Male.duf', None, False),
     'mk-ponytail': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Daz Originals/HS Daniel Ponytail Hair/HS DP Hair G8M.duf', None, False),
     'mk-fedora': (MOUSE_KING, 'People/Genesis 8 Male/Accessories/Fun Mardi Gras Mix and Match/Fun Mardi Gras Male Fedora.duf', None, False),
+    # janua#455, second round: DAZ left Ardamir G8M-shaped on Mouse King but
+    # fitted the ponytail and the fedora. A large hair without rigidity
+    # groups and a hair with per-lock groups tell which rule it is.
+    'mk-marty': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Marty Mane Hair/Marty Mane Hair Gen8 Male.duf', None, False),
+    'mk-osher': (MOUSE_KING, 'People/Genesis 8 Male/Hair/Osher Hair/Osher Hair.duf', None, False),
     # janua#457: the subset as it ships (Render Line Tessellation Sides 1,
     # in the product's own file), on its own Genesis 8 Female;
     # janua#459: the same hair on Genesis 8.1.
@@ -197,6 +202,8 @@ SCENE_LIST = {
     'Janua-i455-MouseKing-Ardamir': ('mk-ardamir', None, ('front-wide', 'left-wide', 'back-wide')),
     'Janua-i455-MouseKing-Ponytail': ('mk-ponytail', None, ('front-wide', 'left-wide', 'back-wide')),
     'Janua-i455-MouseKing-Fedora': ('mk-fedora', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i455-MouseKing-Marty': ('mk-marty', None, ('front-wide', 'left-wide', 'back-wide')),
+    'Janua-i455-MouseKing-Osher': ('mk-osher', None, ('front-wide', 'left-wide', 'back-wide')),
     'Janua-i457-Mohawk-T1': ('mohawk', None, ('front', 'left', 'back')),
     'Janua-i457-Mohawk-T2': ('mohawk', lambda d: hairset.sides(d, 2), ('front', 'left', 'back')),
     'Janua-i457-Mohawk-T1-notr': ('mohawk', notr, ('front', 'left', 'back')),

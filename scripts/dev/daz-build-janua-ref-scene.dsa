@@ -9,6 +9,8 @@
 // "sim_setting" lines). An item that is a scene subset with its own base
 // figure (a hair on its Genesis 8 Female): the figures under that base are
 // fitted to our figure and the base goes ("refit" / "removed_base" lines).
+// "follow_morph" lines say which of the figure's dialled morphs each worn
+// figure carries.
 // pose .duf, "bones:<bone>=<x>/<y>/<z>,..." (rotations in degrees, set with
 // the bones' limits off and reported back as "bone" lines) or "-", simulate ("1" runs DAZ's dForce simulation with the
 // scene's default simulation settings and the product's own surface
@@ -118,6 +120,27 @@
             Scene.setPrimarySelection(aWorn[w]);
             sLog += "item_pose " + aWorn[w].getLabel() + " " + oContent.openFile(sItemPose, true) + "\n";
         }
+        // What of our figure's shape each worn figure carries (janua#455):
+        // for every morph dialled on our figure, the worn figure's morph of
+        // that name and its value, or "none" - whether DAZ projected the
+        // shape onto the item at all.
+        try {
+            var oShapeOf = oFigure.getObject(), aShape = [];
+            for (var s1 = 0; oShapeOf && s1 < oShapeOf.getNumModifiers(); s1++) {
+                var oMod = oShapeOf.getModifier(s1);
+                if (oMod.inherits("DzMorph") && oMod.getValueChannel().getValue() != 0) aShape.push(oMod.getName());
+            }
+            for (var s2 = 0; s2 < aWorn.length; s2++) {
+                var bBase = false;
+                for (var s3 = 0; s3 < aBases.length; s3++) bBase = bBase || aBases[s3] == aWorn[s2];
+                var oWornObj = bBase ? null : aWorn[s2].getObject();
+                for (var s4 = 0; oWornObj && s4 < aShape.length; s4++) {
+                    var oOwn = oWornObj.findModifier(aShape[s4]);
+                    sLog += "follow_morph " + aWorn[s2].getLabel() + " | " + aShape[s4] + " "
+                        + (oOwn && oOwn.inherits("DzMorph") ? oOwn.getValueChannel().getValue() : "none") + "\n";
+                }
+            }
+        } catch (x0) { sLog += "follow_morph failed: " + x0 + "\n"; }
     }
     if (bSim) {
         var oSim = App.getSimulationMgr();
